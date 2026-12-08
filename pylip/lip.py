@@ -7,6 +7,14 @@ import itertools as it
 
 
 def integrate(field):
+    """
+    Run LIP integration on vector field
+    The vector field is a numpy array of shape (H, W, 2)
+    Returns potential as numpy array of shape (H, W)
+
+    This will create a new LIPBuffer each time.  For performance, you
+    may want to use the LIPBuffer methods directly.
+    """
     buf = LIPBuffer(field.shape[1], field.shape[0])
     buf.write_field(field)
     buf.integrate()
@@ -29,7 +37,8 @@ class LIPBuffer:
             width = width // 2 + 1
             height = height // 2 + 1
 
-    # TODO: support moderngl buffers
+    # TODO: support moderngl buffers to allow stuff to remain on the GPU
+
     def write_field(self, field):
         """Upload vector field numpy array from RAM to GPU"""
         if field.shape != (self.height, self.width, 2):
@@ -55,7 +64,10 @@ class LIPBuffer:
 
         pb = 0
         for prev, cur in it.pairwise(self.layers):
-            # redundant bind needed for AMD, see picoputt
+            # This redundant bind was needed for picoputt with OpenGL on
+            # AMD, but seems to be fine to remove with moderngl on AMD.
+            # It would be interesting to investigate why.
+            # For now, I'm keeping it just in case.
             prev.bind_to_image(1 + pb)
             cur.bind_to_image(2 - pb)
             shaders.build_lip["u_lipIn"].value = 1 + pb
